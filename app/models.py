@@ -34,6 +34,10 @@ LIGHTWEIGHT_MATERIALS = {
     MaterialCategory.TITANIUM_ALLOY,
 }
 
+OFFICIAL_STATUSES = {
+    ApplicationStatus.MASS_PRODUCTION,
+}
+
 
 class Manufacturer(Base):
     __tablename__ = "manufacturers"

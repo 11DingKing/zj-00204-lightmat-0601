@@ -11,6 +11,7 @@ from app.models import (
     ApplicationStatus,
     MaterialCategory,
     LIGHTWEIGHT_MATERIALS,
+    OFFICIAL_STATUSES,
 )
 from app.schemas import (
     VehicleLightweightStats,
@@ -32,31 +33,27 @@ def calculate_vehicle_lightweight_stats(
 
     results = []
     for vehicle in vehicles:
-        mass_prod_apps = db.query(MaterialApplication).filter(
+        official_apps = db.query(MaterialApplication).filter(
             MaterialApplication.vehicle_model_id == vehicle.id,
-            MaterialApplication.status == ApplicationStatus.MASS_PRODUCTION
+            MaterialApplication.status.in_(OFFICIAL_STATUSES)
         ).all()
 
-        all_apps = db.query(MaterialApplication).filter(
-            MaterialApplication.vehicle_model_id == vehicle.id
-        ).all()
-
-        total_material_kg = sum(app.material_usage_kg for app in mass_prod_apps)
+        total_material_kg = sum(app.material_usage_kg for app in official_apps)
         lightweight_material_kg = sum(
             app.material_usage_kg
-            for app in mass_prod_apps
+            for app in official_apps
             if app.material.is_lightweight
         )
 
         total_weight_reduction = sum(
             app.weight_reduction_kg
-            for app in mass_prod_apps
+            for app in official_apps
         )
 
         lightweight_parts_count = sum(
-            1 for app in all_apps if app.material.is_lightweight
+            1 for app in official_apps if app.material.is_lightweight
         )
-        total_parts_count = len(all_apps)
+        total_parts_count = len(official_apps)
 
         application_rate = (lightweight_material_kg / total_material_kg * 100) if total_material_kg > 0 else 0
         reduction_percentage = (total_weight_reduction / vehicle.base_weight * 100) if vehicle.base_weight > 0 else 0
@@ -134,7 +131,7 @@ def calculate_material_trends(
     end_year: Optional[int] = None
 ) -> Tuple[List[MaterialTrendData], Dict]:
     query = db.query(MaterialApplication).filter(
-        MaterialApplication.status == ApplicationStatus.MASS_PRODUCTION,
+        MaterialApplication.status.in_(OFFICIAL_STATUSES),
         MaterialApplication.application_year.isnot(None)
     ).join(Material, MaterialApplication.material_id == Material.id).join(VehicleModel)
 
@@ -289,7 +286,7 @@ def calculate_weight_reduction_potential(
     for vehicle in vehicles:
         apps = db.query(MaterialApplication).filter(
             MaterialApplication.vehicle_model_id == vehicle.id,
-            MaterialApplication.status == ApplicationStatus.MASS_PRODUCTION
+            MaterialApplication.status.in_(OFFICIAL_STATUSES)
         ).all()
 
         current_reduction = sum(app.weight_reduction_kg for app in apps)
