@@ -263,3 +263,199 @@ class VehicleWeightReductionPotential(BaseModel):
     potential_additional_reduction_kg: float
     total_potential_reduction_kg: float
     potential_parts: List[WeightReductionPotential]
+
+
+class SupplierBase(BaseModel):
+    name: str
+    country: Optional[str] = None
+    material_category: Optional[str] = None
+    contact_info: Optional[str] = None
+    description: Optional[str] = None
+
+
+class SupplierCreate(SupplierBase):
+    pass
+
+
+class SupplierUpdate(BaseModel):
+    name: Optional[str] = None
+    country: Optional[str] = None
+    material_category: Optional[str] = None
+    contact_info: Optional[str] = None
+    description: Optional[str] = None
+
+
+class Supplier(SupplierBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class MaterialSupplierLinkBase(BaseModel):
+    material_id: int
+    supplier_id: int
+    supply_price_per_kg: float
+    supply_region: Optional[str] = None
+    quality_grade: Optional[str] = None
+    is_preferred: bool = False
+
+
+class MaterialSupplierLinkCreate(MaterialSupplierLinkBase):
+    pass
+
+
+class MaterialSupplierLink(MaterialSupplierLinkBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class MaterialCostBase(BaseModel):
+    material_id: int
+    supplier_id: Optional[int] = None
+    cost_type: str
+    cost_value: float
+    unit: str = "CNY/kg"
+    effective_date: Optional[datetime] = None
+    expiry_date: Optional[datetime] = None
+    notes: Optional[str] = None
+
+
+class MaterialCostCreate(MaterialCostBase):
+    pass
+
+
+class MaterialCostUpdate(BaseModel):
+    material_id: Optional[int] = None
+    supplier_id: Optional[int] = None
+    cost_type: Optional[str] = None
+    cost_value: Optional[float] = None
+    unit: Optional[str] = None
+    effective_date: Optional[datetime] = None
+    expiry_date: Optional[datetime] = None
+    notes: Optional[str] = None
+
+
+class MaterialCost(MaterialCostBase):
+    id: int
+    created_at: datetime
+    material_name: Optional[str] = None
+    supplier_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class LightweightTargetBase(BaseModel):
+    manufacturer_id: int
+    target_year: int
+    target_type: str
+    target_value: float
+    unit: str = "%"
+    description: Optional[str] = None
+
+
+class LightweightTargetCreate(LightweightTargetBase):
+    pass
+
+
+class LightweightTargetUpdate(BaseModel):
+    manufacturer_id: Optional[int] = None
+    target_year: Optional[int] = None
+    target_type: Optional[str] = None
+    target_value: Optional[float] = None
+    unit: Optional[str] = None
+    description: Optional[str] = None
+
+
+class LightweightTarget(LightweightTargetBase):
+    id: int
+    current_value: float
+    created_at: datetime
+    updated_at: datetime
+    manufacturer_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class PartWeightCostAnalysis(BaseModel):
+    body_part_id: int
+    body_part_name: str
+    body_part_category: str
+    material_name: str
+    material_category: str
+    traditional_material_name: Optional[str]
+    weight_reduction_kg: float
+    material_cost: float
+    traditional_material_cost: Optional[float]
+    cost_difference: float
+    cost_per_kg_reduced: float
+    cost_effectiveness: str
+
+
+class VehicleCostAnalysis(BaseModel):
+    vehicle_model_id: int
+    vehicle_model_name: str
+    manufacturer_name: str
+    base_weight: float
+    total_weight_reduction_kg: float
+    total_material_cost: float
+    total_traditional_cost: float
+    total_cost_difference: float
+    avg_cost_per_kg_reduced: float
+    part_analysis: List[PartWeightCostAnalysis]
+
+
+class CostEffectivenessSummary(BaseModel):
+    material_category: str
+    total_weight_reduction_kg: float
+    total_cost_increase: float
+    avg_cost_per_kg_reduced: float
+    application_count: int
+    cost_effectiveness_rank: int
+
+
+class TargetProgress(BaseModel):
+    target_id: int
+    manufacturer_id: int
+    manufacturer_name: str
+    target_year: int
+    target_type: str
+    target_value: float
+    current_value: float
+    gap: float
+    progress_percentage: float
+    time_remaining_months: int
+    projected_completion: str
+    is_on_track: bool
+
+
+class SupplierUsageStats(BaseModel):
+    supplier_id: int
+    supplier_name: str
+    country: str
+    material_category: str
+    total_material_usage_kg: float
+    total_application_count: int
+    vehicle_model_count: int
+    vehicle_models: List[str]
+    material_types: List[str]
+    market_share: float
+
+
+class VehicleLightweightStatsWithCost(VehicleLightweightStats):
+    total_material_cost: float
+    total_cost_increase: float
+    avg_cost_per_kg_reduced: float
+
+
+class ManufacturerComparisonWithTarget(ManufacturerComparison):
+    current_year_target_value: Optional[float]
+    current_year_target_type: Optional[str]
+    target_progress_percentage: Optional[float]
+    is_target_on_track: Optional[bool]

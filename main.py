@@ -11,6 +11,9 @@ from app.routers import (
     materials,
     material_applications,
     analytics,
+    suppliers,
+    cost_management,
+    target_management,
 )
 
 
@@ -34,6 +37,9 @@ app.include_router(body_parts.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
 app.include_router(material_applications.router, prefix=settings.API_V1_STR)
 app.include_router(analytics.router, prefix=settings.API_V1_STR)
+app.include_router(suppliers.router, prefix=settings.API_V1_STR)
+app.include_router(cost_management.router, prefix=settings.API_V1_STR)
+app.include_router(target_management.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")

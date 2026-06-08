@@ -116,3 +116,68 @@ class MaterialApplication(Base):
     body_part = relationship("BodyPart")
     material = relationship("Material", foreign_keys=[material_id])
     traditional_material = relationship("Material", foreign_keys=[traditional_material_id])
+
+
+class Supplier(Base):
+    __tablename__ = "suppliers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, nullable=False)
+    country = Column(String(50))
+    material_category = Column(String(100))
+    contact_info = Column(String(200))
+    description = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    materials = relationship("Material", secondary="material_supplier_links", overlaps="supplier")
+
+
+class MaterialSupplierLink(Base):
+    __tablename__ = "material_supplier_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    material_id = Column(Integer, ForeignKey("materials.id"), nullable=False)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable=False)
+    supply_price_per_kg = Column(Float, nullable=False)
+    supply_region = Column(String(50))
+    quality_grade = Column(String(50))
+    is_preferred = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    material = relationship("Material")
+    supplier = relationship("Supplier")
+
+
+class MaterialCost(Base):
+    __tablename__ = "material_costs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    material_id = Column(Integer, ForeignKey("materials.id"), nullable=False)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id"))
+    cost_type = Column(String(50), nullable=False)
+    cost_value = Column(Float, nullable=False)
+    unit = Column(String(20), default="CNY/kg")
+    effective_date = Column(DateTime)
+    expiry_date = Column(DateTime)
+    notes = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    material = relationship("Material")
+    supplier = relationship("Supplier")
+
+
+class LightweightTarget(Base):
+    __tablename__ = "lightweight_targets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    manufacturer_id = Column(Integer, ForeignKey("manufacturers.id"), nullable=False)
+    target_year = Column(Integer, nullable=False)
+    target_type = Column(String(50), nullable=False)
+    target_value = Column(Float, nullable=False)
+    current_value = Column(Float, default=0)
+    unit = Column(String(20), default="%")
+    description = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    manufacturer = relationship("Manufacturer")
