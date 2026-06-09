@@ -33,25 +33,32 @@ def get_manufacturer_current_stats(db: Session, manufacturer_id: int, target_typ
     
     total_reduction_pct = 0
     total_application_rate = 0
-    count = 0
+    reduction_count = 0
+    application_count = 0
     
     for vehicle in vehicles:
         stats = calculate_vehicle_lightweight_stats(db, vehicle.id)
         if stats:
             stat = stats[0]
-            total_reduction_pct += stat.weight_reduction_percentage
-            total_application_rate += stat.lightweight_application_rate
-            count += 1
-    
-    if count == 0:
-        return 0.0
+            if stat.weight_reduction_percentage is not None:
+                total_reduction_pct += stat.weight_reduction_percentage
+                reduction_count += 1
+            if stat.lightweight_application_rate is not None:
+                total_application_rate += stat.lightweight_application_rate
+                application_count += 1
     
     if target_type == "整车减重率":
-        return round(total_reduction_pct / count, 2)
+        if reduction_count == 0:
+            return 0.0
+        return round(total_reduction_pct / reduction_count, 2)
     elif target_type == "轻量化应用率":
-        return round(total_application_rate / count, 2)
+        if application_count == 0:
+            return 0.0
+        return round(min(total_application_rate / application_count, 100), 2)
     else:
-        return round(total_reduction_pct / count, 2)
+        if reduction_count == 0:
+            return 0.0
+        return round(total_reduction_pct / reduction_count, 2)
 
 
 @router.get("/", response_model=List[LightweightTargetSchema])
@@ -210,7 +217,9 @@ def get_all_target_progress(
     for target in targets:
         current_value = get_manufacturer_current_stats(db, target.manufacturer_id, target.target_type)
         gap = target.target_value - current_value
-        progress_pct = (current_value / target.target_value * 100) if target.target_value > 0 else 0
+        progress_pct = None
+        if target.target_value and target.target_value > 0:
+            progress_pct = round(current_value / target.target_value * 100, 2)
         
         target_end_date = datetime(target.target_year, 12, 31)
         days_remaining = (target_end_date - current_date).days
@@ -223,22 +232,22 @@ def get_all_target_progress(
             if months_remaining <= 0:
                 projected = "已到期"
             else:
-                if progress_pct >= 100:
+                if progress_pct is not None and progress_pct >= 100:
                     projected = "已达成"
                 else:
                     remaining_gap = gap
                     monthly_needed = remaining_gap / months_remaining if months_remaining > 0 else 0
                     projected = f"每月需提升{monthly_needed:.2f}{target.unit}"
         else:
-            if progress_pct >= 100:
+            if progress_pct is not None and progress_pct >= 100:
                 projected = "已达成"
             else:
                 total_months = years_diff * 12 + months_remaining
                 monthly_needed = gap / total_months if total_months > 0 else 0
                 projected = f"每月需提升{monthly_needed:.2f}{target.unit}"
         
-        is_on_track = False
-        if target.target_year >= current_year:
+        is_on_track = None
+        if target.target_year >= current_year and progress_pct is not None:
             total_months_total = (target.target_year - current_year + 1) * 12
             months_passed = total_months_total - months_remaining
             expected_progress = (months_passed / total_months_total) * 100 if total_months_total > 0 else 0
@@ -253,13 +262,13 @@ def get_all_target_progress(
             target_value=target.target_value,
             current_value=current_value,
             gap=round(gap, 2),
-            progress_percentage=round(progress_pct, 2),
+            progress_percentage=progress_pct,
             time_remaining_months=months_remaining,
             projected_completion=projected,
             is_on_track=is_on_track
         ))
     
-    results.sort(key=lambda x: (x.target_year, -x.progress_percentage))
+    results.sort(key=lambda x: (x.target_year, -(x.progress_percentage if x.progress_percentage is not None else -1)))
     return results
 
 
@@ -282,7 +291,9 @@ def get_manufacturer_target_progress(
     for target in targets:
         current_value = get_manufacturer_current_stats(db, target.manufacturer_id, target.target_type)
         gap = target.target_value - current_value
-        progress_pct = (current_value / target.target_value * 100) if target.target_value > 0 else 0
+        progress_pct = None
+        if target.target_value and target.target_value > 0:
+            progress_pct = round(current_value / target.target_value * 100, 2)
         
         target_end_date = datetime(target.target_year, 12, 31)
         days_remaining = (target_end_date - current_date).days
@@ -295,23 +306,23 @@ def get_manufacturer_target_progress(
             if months_remaining <= 0:
                 projected = "已到期"
             else:
-                if progress_pct >= 100:
+                if progress_pct is not None and progress_pct >= 100:
                     projected = "已达成"
                 else:
                     remaining_gap = gap
                     monthly_needed = remaining_gap / months_remaining if months_remaining > 0 else 0
                     projected = f"每月需提升{monthly_needed:.2f}{target.unit}"
         else:
-            if progress_pct >= 100:
+            if progress_pct is not None and progress_pct >= 100:
                 projected = "已达成"
             else:
                 total_months = years_diff * 12 + months_remaining
                 monthly_needed = gap / total_months if total_months > 0 else 0
                 projected = f"每月需提升{monthly_needed:.2f}{target.unit}"
         
-        is_on_track = False
+        is_on_track = None
         current_year = current_date.year
-        if target.target_year >= current_year:
+        if target.target_year >= current_year and progress_pct is not None:
             total_months_total = (target.target_year - current_year + 1) * 12
             months_passed = total_months_total - months_remaining
             expected_progress = (months_passed / total_months_total) * 100 if total_months_total > 0 else 0
@@ -326,7 +337,7 @@ def get_manufacturer_target_progress(
             target_value=target.target_value,
             current_value=current_value,
             gap=round(gap, 2),
-            progress_percentage=round(progress_pct, 2),
+            progress_percentage=progress_pct,
             time_remaining_months=months_remaining,
             projected_completion=projected,
             is_on_track=is_on_track

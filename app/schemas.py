@@ -207,11 +207,11 @@ class VehicleLightweightStats(BaseModel):
     vehicle_model_name: str
     manufacturer_name: str
     base_weight: float
-    total_lightweight_material_kg: float
-    total_mass_production_material_kg: float
-    lightweight_application_rate: float
-    total_weight_reduction_kg: float
-    weight_reduction_percentage: float
+    total_lightweight_material_kg: Optional[float] = None
+    total_mass_production_material_kg: Optional[float] = None
+    lightweight_application_rate: Optional[float] = None
+    total_weight_reduction_kg: Optional[float] = None
+    weight_reduction_percentage: Optional[float] = None
     lightweight_parts_count: int
     total_parts_count: int
 
@@ -220,9 +220,9 @@ class ManufacturerComparison(BaseModel):
     manufacturer_id: int
     manufacturer_name: str
     model_count: int
-    avg_lightweight_application_rate: float
-    total_weight_reduction_kg: float
-    avg_weight_reduction_per_model: float
+    avg_lightweight_application_rate: Optional[float] = None
+    total_weight_reduction_kg: Optional[float] = None
+    avg_weight_reduction_per_model: Optional[float] = None
     ranking: int
 
 
@@ -250,7 +250,7 @@ class WeightReductionPotential(BaseModel):
     suggested_material_name: str
     suggested_material_category: str
     potential_reduction_kg: float
-    potential_reduction_percentage: float
+    potential_reduction_percentage: Optional[float] = None
     difficulty: str
     estimated_cost_increase: float
 
@@ -394,7 +394,7 @@ class PartWeightCostAnalysis(BaseModel):
     material_cost: float
     traditional_material_cost: Optional[float]
     cost_difference: float
-    cost_per_kg_reduced: float
+    cost_per_kg_reduced: Optional[float] = None
     cost_effectiveness: str
 
 
@@ -407,7 +407,7 @@ class VehicleCostAnalysis(BaseModel):
     total_material_cost: float
     total_traditional_cost: float
     total_cost_difference: float
-    avg_cost_per_kg_reduced: float
+    avg_cost_per_kg_reduced: Optional[float] = None
     part_analysis: List[PartWeightCostAnalysis]
 
 
@@ -415,7 +415,7 @@ class CostEffectivenessSummary(BaseModel):
     material_category: str
     total_weight_reduction_kg: float
     total_cost_increase: float
-    avg_cost_per_kg_reduced: float
+    avg_cost_per_kg_reduced: Optional[float] = None
     application_count: int
     cost_effectiveness_rank: int
 
@@ -429,10 +429,10 @@ class TargetProgress(BaseModel):
     target_value: float
     current_value: float
     gap: float
-    progress_percentage: float
+    progress_percentage: Optional[float] = None
     time_remaining_months: int
     projected_completion: str
-    is_on_track: bool
+    is_on_track: Optional[bool] = None
 
 
 class SupplierUsageStats(BaseModel):
@@ -451,7 +451,7 @@ class SupplierUsageStats(BaseModel):
 class VehicleLightweightStatsWithCost(VehicleLightweightStats):
     total_material_cost: float
     total_cost_increase: float
-    avg_cost_per_kg_reduced: float
+    avg_cost_per_kg_reduced: Optional[float] = None
 
 
 class ManufacturerComparisonWithTarget(ManufacturerComparison):

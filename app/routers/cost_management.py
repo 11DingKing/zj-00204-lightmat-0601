@@ -207,10 +207,13 @@ def get_vehicle_cost_analysis(
                 traditional_cost = app.traditional_usage_kg * traditional_price
                 cost_diff = mat_cost - traditional_cost
             
-            if app.weight_reduction_kg > 0:
+            cost_per_kg = None
+            if app.weight_reduction_kg and app.weight_reduction_kg > 0:
                 cost_per_kg = cost_diff / app.weight_reduction_kg
             
-            if cost_per_kg <= 0:
+            if cost_per_kg is None:
+                effectiveness = "数据不足"
+            elif cost_per_kg <= 0:
                 effectiveness = "非常划算"
             elif cost_per_kg < 30:
                 effectiveness = "划算"
@@ -242,9 +245,11 @@ def get_vehicle_cost_analysis(
                 total_traditional_cost += traditional_cost
         
         total_cost_diff = total_material_cost - total_traditional_cost
-        avg_cost_per_kg = (total_cost_diff / total_reduction) if total_reduction > 0 else 0
+        avg_cost_per_kg = None
+        if total_reduction and total_reduction > 0:
+            avg_cost_per_kg = total_cost_diff / total_reduction
         
-        part_analysis.sort(key=lambda x: x.cost_per_kg_reduced)
+        part_analysis.sort(key=lambda x: x.cost_per_kg_reduced if x.cost_per_kg_reduced is not None else float('inf'))
         
         results.append(VehicleCostAnalysis(
             vehicle_model_id=vehicle.id,
@@ -296,17 +301,19 @@ def get_cost_effectiveness_summary(db: Session = Depends(get_db)):
     
     results = []
     for category, stats in category_stats.items():
-        avg_cost = (stats["total_cost_increase"] / stats["total_reduction"]) if stats["total_reduction"] > 0 else 0
+        avg_cost = None
+        if stats["total_reduction"] and stats["total_reduction"] > 0:
+            avg_cost = stats["total_cost_increase"] / stats["total_reduction"]
         results.append(CostEffectivenessSummary(
             material_category=category,
             total_weight_reduction_kg=round(stats["total_reduction"], 2),
             total_cost_increase=round(stats["total_cost_increase"], 2),
-            avg_cost_per_kg_reduced=round(avg_cost, 2),
+            avg_cost_per_kg_reduced=round(avg_cost, 2) if avg_cost is not None else None,
             application_count=stats["app_count"],
             cost_effectiveness_rank=0
         ))
     
-    results.sort(key=lambda x: x.avg_cost_per_kg_reduced)
+    results.sort(key=lambda x: x.avg_cost_per_kg_reduced if x.avg_cost_per_kg_reduced is not None else float('inf'))
     for i, item in enumerate(results):
         item.cost_effectiveness_rank = i + 1
     

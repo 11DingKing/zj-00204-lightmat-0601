@@ -76,13 +76,15 @@ def get_lightweight_stats_with_cost(
                 total_traditional_cost += app.traditional_usage_kg * traditional_price
         
         cost_increase = total_material_cost - total_traditional_cost
-        avg_cost_per_kg = (cost_increase / stat.total_weight_reduction_kg) if stat.total_weight_reduction_kg > 0 else 0
+        avg_cost_per_kg = None
+        if stat.total_weight_reduction_kg and stat.total_weight_reduction_kg > 0:
+            avg_cost_per_kg = cost_increase / stat.total_weight_reduction_kg
         
         results.append(VehicleLightweightStatsWithCost(
             **stat.model_dump(),
             total_material_cost=round(total_material_cost, 2),
             total_cost_increase=round(cost_increase, 2),
-            avg_cost_per_kg_reduced=round(avg_cost_per_kg, 2)
+            avg_cost_per_kg_reduced=round(avg_cost_per_kg, 2) if avg_cost_per_kg is not None else None
         ))
     
     return results
@@ -116,7 +118,9 @@ def get_manufacturer_comparison_with_target(db: Session = Depends(get_db)):
             
             from app.routers.target_management import get_manufacturer_current_stats
             current_value = get_manufacturer_current_stats(db, comp.manufacturer_id, target.target_type)
-            progress_pct = round((current_value / target.target_value * 100) if target.target_value > 0 else 0, 2)
+            progress_pct = None
+            if target.target_value and target.target_value > 0:
+                progress_pct = round(current_value / target.target_value * 100, 2)
             
             current_date = datetime.now()
             target_end_date = datetime(target.target_year, 12, 31)
@@ -126,7 +130,7 @@ def get_manufacturer_comparison_with_target(db: Session = Depends(get_db)):
             total_months_total = (target.target_year - current_year + 1) * 12
             months_passed = total_months_total - months_remaining
             expected_progress = (months_passed / total_months_total) * 100 if total_months_total > 0 else 0
-            is_on_track = progress_pct >= expected_progress * 0.8
+            is_on_track = progress_pct >= expected_progress * 0.8 if progress_pct is not None else None
         
         results.append(ManufacturerComparisonWithTarget(
             **comp.model_dump(),

@@ -36,41 +36,68 @@ def calculate_vehicle_lightweight_stats(
         official_apps = db.query(MaterialApplication).filter(
             MaterialApplication.vehicle_model_id == vehicle.id,
             MaterialApplication.status.in_(OFFICIAL_STATUSES)
-        ).all()
+        ).order_by(MaterialApplication.updated_at.desc()).all()
 
-        total_material_kg = sum(app.material_usage_kg for app in official_apps)
-        lightweight_material_kg = sum(
-            app.material_usage_kg
-            for app in official_apps
-            if app.material.is_lightweight
-        )
+        unique_apps = {}
+        for app in official_apps:
+            if app.body_part_id not in unique_apps:
+                unique_apps[app.body_part_id] = app
 
-        total_weight_reduction = sum(
-            app.weight_reduction_kg
-            for app in official_apps
-        )
+        deduped_apps = list(unique_apps.values())
 
-        lightweight_parts_count = sum(
-            1 for app in official_apps if app.material.is_lightweight
-        )
-        total_parts_count = len(official_apps)
+        has_data = len(deduped_apps) > 0
 
-        application_rate = (lightweight_material_kg / total_material_kg * 100) if total_material_kg > 0 else 0
-        reduction_percentage = (total_weight_reduction / vehicle.base_weight * 100) if vehicle.base_weight > 0 else 0
+        if has_data:
+            total_material_kg = sum(app.material_usage_kg for app in deduped_apps)
+            lightweight_material_kg = sum(
+                app.material_usage_kg
+                for app in deduped_apps
+                if app.material.is_lightweight
+            )
+            total_weight_reduction = sum(
+                app.weight_reduction_kg
+                for app in deduped_apps
+            )
+            lightweight_parts_count = sum(
+                1 for app in deduped_apps if app.material.is_lightweight
+            )
+            total_parts_count = len(deduped_apps)
 
-        results.append(VehicleLightweightStats(
-            vehicle_model_id=vehicle.id,
-            vehicle_model_name=vehicle.name,
-            manufacturer_name=vehicle.manufacturer.name,
-            base_weight=vehicle.base_weight,
-            total_lightweight_material_kg=lightweight_material_kg,
-            total_mass_production_material_kg=total_material_kg,
-            lightweight_application_rate=round(application_rate, 2),
-            total_weight_reduction_kg=round(total_weight_reduction, 2),
-            weight_reduction_percentage=round(reduction_percentage, 2),
-            lightweight_parts_count=lightweight_parts_count,
-            total_parts_count=total_parts_count
-        ))
+            application_rate = None
+            if total_material_kg and total_material_kg > 0:
+                application_rate = min(lightweight_material_kg / total_material_kg * 100, 100)
+
+            reduction_percentage = None
+            if vehicle.base_weight and vehicle.base_weight > 0:
+                reduction_percentage = (total_weight_reduction / vehicle.base_weight * 100)
+
+            results.append(VehicleLightweightStats(
+                vehicle_model_id=vehicle.id,
+                vehicle_model_name=vehicle.name,
+                manufacturer_name=vehicle.manufacturer.name,
+                base_weight=vehicle.base_weight,
+                total_lightweight_material_kg=round(lightweight_material_kg, 2),
+                total_mass_production_material_kg=round(total_material_kg, 2),
+                lightweight_application_rate=round(application_rate, 2) if application_rate is not None else None,
+                total_weight_reduction_kg=round(total_weight_reduction, 2),
+                weight_reduction_percentage=round(reduction_percentage, 2) if reduction_percentage is not None else None,
+                lightweight_parts_count=lightweight_parts_count,
+                total_parts_count=total_parts_count
+            ))
+        else:
+            results.append(VehicleLightweightStats(
+                vehicle_model_id=vehicle.id,
+                vehicle_model_name=vehicle.name,
+                manufacturer_name=vehicle.manufacturer.name,
+                base_weight=vehicle.base_weight,
+                total_lightweight_material_kg=None,
+                total_mass_production_material_kg=None,
+                lightweight_application_rate=None,
+                total_weight_reduction_kg=None,
+                weight_reduction_percentage=None,
+                lightweight_parts_count=0,
+                total_parts_count=0
+            ))
 
     return results
 
@@ -97,28 +124,44 @@ def calculate_manufacturer_comparison(db: Session) -> List[ManufacturerCompariso
             continue
 
         model_count = len(vehicle_stats_list)
-        avg_application_rate = sum(
-            s.lightweight_application_rate for s in vehicle_stats_list
-        ) / model_count
-        total_reduction = sum(
-            s.total_weight_reduction_kg for s in vehicle_stats_list
-        )
-        avg_reduction_per_model = total_reduction / model_count
+
+        valid_application_rates = [
+            s.lightweight_application_rate
+            for s in vehicle_stats_list
+            if s.lightweight_application_rate is not None
+        ]
+        valid_reductions = [
+            s.total_weight_reduction_kg
+            for s in vehicle_stats_list
+            if s.total_weight_reduction_kg is not None
+        ]
+
+        avg_application_rate = None
+        if valid_application_rates:
+            avg_application_rate = min(sum(valid_application_rates) / len(valid_application_rates), 100)
+
+        total_reduction = None
+        avg_reduction_per_model = None
+        if valid_reductions:
+            total_reduction = sum(valid_reductions)
+            avg_reduction_per_model = total_reduction / len(valid_reductions)
 
         comparison_list.append(ManufacturerComparison(
             manufacturer_id=manufacturer.id,
             manufacturer_name=manufacturer.name,
             model_count=model_count,
-            avg_lightweight_application_rate=round(avg_application_rate, 2),
-            total_weight_reduction_kg=round(total_reduction, 2),
-            avg_weight_reduction_per_model=round(avg_reduction_per_model, 2),
+            avg_lightweight_application_rate=round(avg_application_rate, 2) if avg_application_rate is not None else None,
+            total_weight_reduction_kg=round(total_reduction, 2) if total_reduction is not None else None,
+            avg_weight_reduction_per_model=round(avg_reduction_per_model, 2) if avg_reduction_per_model is not None else None,
             ranking=0
         ))
 
-    comparison_list.sort(
-        key=lambda x: (x.avg_lightweight_application_rate, x.total_weight_reduction_kg),
-        reverse=True
-    )
+    def sort_key(item):
+        rate = item.avg_lightweight_application_rate if item.avg_lightweight_application_rate is not None else -1
+        reduction = item.total_weight_reduction_kg if item.total_weight_reduction_kg is not None else -1
+        return (rate, reduction)
+
+    comparison_list.sort(key=sort_key, reverse=True)
     for i, item in enumerate(comparison_list):
         item.ranking = i + 1
 
@@ -140,8 +183,9 @@ def calculate_material_trends(
     if end_year:
         query = query.filter(MaterialApplication.application_year <= end_year)
 
-    applications = query.all()
+    applications = query.order_by(MaterialApplication.updated_at.desc()).all()
 
+    seen_keys = set()
     trend_data = defaultdict(lambda: defaultdict(lambda: {
         "total_usage_kg": 0,
         "application_count": 0,
@@ -149,6 +193,11 @@ def calculate_material_trends(
     }))
 
     for app in applications:
+        key = (app.application_year, app.vehicle_model_id, app.body_part_id, app.material.category.value)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+
         year = app.application_year
         category = app.material.category.value
         trend_data[year][category]["total_usage_kg"] += app.material_usage_kg
@@ -159,7 +208,7 @@ def calculate_material_trends(
     summary = defaultdict(lambda: {
         "total_usage_kg": 0,
         "application_count": 0,
-        "model_count": 0
+        "model_ids": set()
     })
 
     for year in sorted(trend_data.keys()):
@@ -175,16 +224,14 @@ def calculate_material_trends(
 
             summary[category]["total_usage_kg"] += data["total_usage_kg"]
             summary[category]["application_count"] += data["application_count"]
-            summary[category]["model_count"] = max(
-                summary[category]["model_count"], model_count
-            )
+            summary[category]["model_ids"].update(data["model_ids"])
 
     summary_dict = {}
     for category, data in summary.items():
         summary_dict[category] = {
             "total_usage_kg": round(data["total_usage_kg"], 2),
             "application_count": data["application_count"],
-            "model_count": data["model_count"]
+            "model_count": len(data["model_ids"])
         }
 
     return trends, summary_dict
@@ -261,7 +308,9 @@ def suggest_material_replacement(
 
     best_suggestion = max(suggestions, key=lambda x: x["reduction_ratio"])
     potential_reduction = current_usage_kg * best_suggestion["reduction_ratio"]
-    potential_reduction_pct = (potential_reduction / current_usage_kg * 100) if current_usage_kg > 0 else 0
+    potential_reduction_pct = None
+    if current_usage_kg and current_usage_kg > 0:
+        potential_reduction_pct = min(potential_reduction / current_usage_kg * 100, 100)
 
     return {
         "suggested_material_name": best_suggestion["material"],
@@ -287,14 +336,21 @@ def calculate_weight_reduction_potential(
         apps = db.query(MaterialApplication).filter(
             MaterialApplication.vehicle_model_id == vehicle.id,
             MaterialApplication.status.in_(OFFICIAL_STATUSES)
-        ).all()
+        ).order_by(MaterialApplication.updated_at.desc()).all()
 
-        current_reduction = sum(app.weight_reduction_kg for app in apps)
+        unique_apps = {}
+        for app in apps:
+            if app.body_part_id not in unique_apps:
+                unique_apps[app.body_part_id] = app
 
-        potential_parts = []
+        deduped_apps = list(unique_apps.values())
+
+        current_reduction = sum(app.weight_reduction_kg for app in deduped_apps)
+
+        part_suggestions = {}
         total_potential_additional = 0
 
-        for app in apps:
+        for app in deduped_apps:
             if app.material.category in [MaterialCategory.TRADITIONAL_STEEL, MaterialCategory.HIGH_STRENGTH_STEEL]:
                 suggestion = suggest_material_replacement(
                     app.material.category,
@@ -302,17 +358,29 @@ def calculate_weight_reduction_potential(
                     app.body_part.category or ""
                 )
                 if suggestion:
-                    potential_parts.append(WeightReductionPotential(
-                        body_part_id=app.body_part_id,
-                        body_part_name=app.body_part.name,
-                        body_part_category=app.body_part.category or "",
-                        current_material_name=app.material.name,
-                        current_material_category=app.material.category.value,
-                        is_lightweight=app.material.is_lightweight,
-                        current_usage_kg=app.material_usage_kg,
-                        **suggestion
-                    ))
-                    total_potential_additional += suggestion["potential_reduction_kg"]
+                    body_part_id = app.body_part_id
+                    if body_part_id not in part_suggestions or \
+                       suggestion["potential_reduction_kg"] > part_suggestions[body_part_id]["suggestion"]["potential_reduction_kg"]:
+                        part_suggestions[body_part_id] = {
+                            "app": app,
+                            "suggestion": suggestion
+                        }
+
+        potential_parts = []
+        for body_part_id, data in part_suggestions.items():
+            app = data["app"]
+            suggestion = data["suggestion"]
+            potential_parts.append(WeightReductionPotential(
+                body_part_id=app.body_part_id,
+                body_part_name=app.body_part.name,
+                body_part_category=app.body_part.category or "",
+                current_material_name=app.material.name,
+                current_material_category=app.material.category.value,
+                is_lightweight=app.material.is_lightweight,
+                current_usage_kg=app.material_usage_kg,
+                **suggestion
+            ))
+            total_potential_additional += suggestion["potential_reduction_kg"]
 
         results.append(VehicleWeightReductionPotential(
             vehicle_model_id=vehicle.id,
