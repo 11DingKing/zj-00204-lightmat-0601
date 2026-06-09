@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.database import get_db
-from app.models import Supplier, MaterialSupplierLink, Material, MaterialApplication, OFFICIAL_STATUSES
+from app.utils import get_all_official_applications
+from app.models import Supplier, MaterialSupplierLink, Material, MaterialApplication
 from app.schemas import (
     SupplierCreate,
     SupplierUpdate,
@@ -118,9 +119,7 @@ def get_supplier_usage_stats(
     material_category: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    all_apps = db.query(MaterialApplication).filter(
-        MaterialApplication.status.in_(OFFICIAL_STATUSES)
-    ).all()
+    all_apps = get_all_official_applications(db)
     
     total_usage = sum(app.material_usage_kg for app in all_apps)
     

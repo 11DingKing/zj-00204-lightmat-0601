@@ -5,6 +5,7 @@ from datetime import datetime
 from collections import defaultdict
 
 from app.database import get_db
+from app.utils import get_all_official_applications, get_official_applications
 from app.models import (
     MaterialCost,
     Material,
@@ -13,7 +14,6 @@ from app.models import (
     VehicleModel,
     Manufacturer,
     BodyPart,
-    OFFICIAL_STATUSES,
     LIGHTWEIGHT_MATERIALS,
 )
 from app.schemas import (
@@ -181,10 +181,7 @@ def get_vehicle_cost_analysis(
     
     results = []
     for vehicle in vehicles:
-        apps = db.query(MaterialApplication).filter(
-            MaterialApplication.vehicle_model_id == vehicle.id,
-            MaterialApplication.status.in_(OFFICIAL_STATUSES)
-        ).all()
+        apps = get_official_applications(db, vehicle.id)
         
         part_analysis = []
         total_reduction = 0
@@ -269,10 +266,10 @@ def get_vehicle_cost_analysis(
 
 @router.get("/analysis/cost-effectiveness", response_model=List[CostEffectivenessSummary])
 def get_cost_effectiveness_summary(db: Session = Depends(get_db)):
-    apps = db.query(MaterialApplication).filter(
-        MaterialApplication.status.in_(OFFICIAL_STATUSES),
-        MaterialApplication.weight_reduction_kg > 0
-    ).all()
+    apps = get_all_official_applications(
+        db,
+        additional_filters=[MaterialApplication.weight_reduction_kg > 0]
+    )
     
     category_stats = defaultdict(lambda: {
         "total_reduction": 0,

@@ -10,7 +10,6 @@ from app.models import (
     Manufacturer,
     VehicleModel,
     MaterialApplication,
-    OFFICIAL_STATUSES,
 )
 from app.schemas import (
     LightweightTargetCreate,

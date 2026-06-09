@@ -5,6 +5,7 @@ from datetime import datetime
 
 from app.database import get_db
 from app.utils import (
+    get_official_applications,
     calculate_vehicle_lightweight_stats,
     calculate_manufacturer_comparison,
     calculate_material_trends,
@@ -14,7 +15,6 @@ from app.models import (
     MaterialCost,
     LightweightTarget,
     Material,
-    OFFICIAL_STATUSES,
     MaterialApplication,
 )
 from app.schemas import (
@@ -59,10 +59,7 @@ def get_lightweight_stats_with_cost(
     results = []
     
     for stat in basic_stats:
-        apps = db.query(MaterialApplication).filter(
-            MaterialApplication.vehicle_model_id == stat.vehicle_model_id,
-            MaterialApplication.status.in_(OFFICIAL_STATUSES)
-        ).all()
+        apps = get_official_applications(db, stat.vehicle_model_id)
         
         total_material_cost = 0
         total_traditional_cost = 0

@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from app.database import get_db
 from app.models import MaterialApplication, VehicleModel, BodyPart, Material, ApplicationStatus
+from app.utils import build_application_details
 from app.schemas import (
     MaterialApplicationCreate,
     MaterialApplicationUpdate,
@@ -35,35 +36,7 @@ def get_material_applications(
         query = query.filter(MaterialApplication.status == status)
     
     applications = query.all()
-    result = []
-    for app in applications:
-        traditional_mat_name = None
-        if app.traditional_material:
-            traditional_mat_name = app.traditional_material.name
-        
-        result.append(MaterialApplicationWithDetails(
-            id=app.id,
-            vehicle_model_id=app.vehicle_model_id,
-            vehicle_model_name=app.vehicle_model.name,
-            body_part_id=app.body_part_id,
-            body_part_name=app.body_part.name,
-            body_part_category=app.body_part.category,
-            material_id=app.material_id,
-            material_name=app.material.name,
-            material_category=app.material.category,
-            is_lightweight_material=app.material.is_lightweight,
-            material_usage_kg=app.material_usage_kg,
-            weight_ratio=app.weight_ratio,
-            status=app.status,
-            traditional_material_name=traditional_mat_name,
-            traditional_usage_kg=app.traditional_usage_kg,
-            weight_reduction_kg=app.weight_reduction_kg,
-            application_year=app.application_year,
-            notes=app.notes,
-            created_at=app.created_at,
-            updated_at=app.updated_at
-        ))
-    return result
+    return [build_application_details(app) for app in applications]
 
 
 @router.get("/vehicle/{vehicle_model_id}", response_model=List[MaterialApplicationWithDetails])
@@ -81,35 +54,7 @@ def get_vehicle_material_applications(
         query = query.filter(MaterialApplication.status == status)
     
     applications = query.all()
-    result = []
-    for app in applications:
-        traditional_mat_name = None
-        if app.traditional_material:
-            traditional_mat_name = app.traditional_material.name
-        
-        result.append(MaterialApplicationWithDetails(
-            id=app.id,
-            vehicle_model_id=app.vehicle_model_id,
-            vehicle_model_name=app.vehicle_model.name,
-            body_part_id=app.body_part_id,
-            body_part_name=app.body_part.name,
-            body_part_category=app.body_part.category,
-            material_id=app.material_id,
-            material_name=app.material.name,
-            material_category=app.material.category,
-            is_lightweight_material=app.material.is_lightweight,
-            material_usage_kg=app.material_usage_kg,
-            weight_ratio=app.weight_ratio,
-            status=app.status,
-            traditional_material_name=traditional_mat_name,
-            traditional_usage_kg=app.traditional_usage_kg,
-            weight_reduction_kg=app.weight_reduction_kg,
-            application_year=app.application_year,
-            notes=app.notes,
-            created_at=app.created_at,
-            updated_at=app.updated_at
-        ))
-    return result
+    return [build_application_details(app) for app in applications]
 
 
 @router.get("/{app_id}", response_model=MaterialApplicationWithDetails)
@@ -118,32 +63,7 @@ def get_material_application(app_id: int, db: Session = Depends(get_db)):
     if not app:
         raise HTTPException(status_code=404, detail="材料应用记录不存在")
     
-    traditional_mat_name = None
-    if app.traditional_material:
-        traditional_mat_name = app.traditional_material.name
-    
-    return MaterialApplicationWithDetails(
-        id=app.id,
-        vehicle_model_id=app.vehicle_model_id,
-        vehicle_model_name=app.vehicle_model.name,
-        body_part_id=app.body_part_id,
-        body_part_name=app.body_part.name,
-        body_part_category=app.body_part.category,
-        material_id=app.material_id,
-        material_name=app.material.name,
-        material_category=app.material.category,
-        is_lightweight_material=app.material.is_lightweight,
-        material_usage_kg=app.material_usage_kg,
-        weight_ratio=app.weight_ratio,
-        status=app.status,
-        traditional_material_name=traditional_mat_name,
-        traditional_usage_kg=app.traditional_usage_kg,
-        weight_reduction_kg=app.weight_reduction_kg,
-        application_year=app.application_year,
-        notes=app.notes,
-        created_at=app.created_at,
-        updated_at=app.updated_at
-    )
+    return build_application_details(app)
 
 
 @router.post("/", response_model=MaterialApplicationSchema)
